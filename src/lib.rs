@@ -1,8 +1,8 @@
 //! gray-account: a protocol-1.1 sidecar and CLI plugin for gray.
 //!
 //! Carries the gray.alignment.id account commands — login, whoami, logout,
-//! cloud — that used to live in gray core, plus the plugin-maker verbs (`new`,
-//! `check`, `build`, `release`) merged in from the standalone maker plugin.
+//! cloud — that used to live in gray core. Building and publishing plugins
+//! lives in gray-plugin-dev.
 //! The token file format and location are unchanged, so a login made by an
 //! older gray keeps working.
 
@@ -11,10 +11,8 @@ pub mod cloud;
 pub mod cloud_mode;
 pub mod feedback;
 pub mod login_modal;
-pub mod maker;
 pub mod manifest;
 pub mod marketplace;
-pub mod publish;
 pub mod ui;
 
 use serde_json::Value;
@@ -78,10 +76,6 @@ async fn command_run(params: &Value) -> Value {
         .get("name")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    // `/maker` replies with text or an agent prompt, not always `{"text"}`.
-    if name == "/maker" {
-        return maker::slash(params);
-    }
     let text = match name {
         "/login" => {
             // The code is the first non-empty argv entry; whitespace-only
@@ -157,7 +151,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn manifest_declares_the_account_and_maker_commands() {
+    fn manifest_declares_the_account_commands() {
         let m = manifest::manifest();
         assert_eq!(m["name"], "account");
         assert_eq!(m["protocol"], "1.1");
@@ -168,7 +162,6 @@ mod tests {
                 "/login",
                 "/whoami",
                 "/logout",
-                "/maker",
                 "/cloud",
                 "/marketplace",
                 "/feedback"
@@ -176,18 +169,7 @@ mod tests {
         );
         assert_eq!(
             m["completion"],
-            json!([
-                "login",
-                "whoami",
-                "logout",
-                "cloud",
-                "marketplace",
-                "new",
-                "check",
-                "build",
-                "release",
-                "publish"
-            ])
+            json!(["login", "whoami", "logout", "cloud", "marketplace"])
         );
         assert_eq!(m["tools"], json!([]));
     }

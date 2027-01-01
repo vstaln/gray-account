@@ -1,10 +1,10 @@
 [package]
 name = "gray-account"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.91"
 license = "MIT"
-description = "gray.alignment.id account + plugin maker for the gray agent harness"
+description = "gray.alignment.id account for the gray agent harness"
 
 [lib]
 name = "gray_account"
@@ -22,7 +22,6 @@ reqwest = { version = "0.12", default-features = false, features = [
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
 tokio = { version = "1", features = [
   "macros",
   "rt-multi-thread",
@@ -32,15 +31,12 @@ tokio = { version = "1", features = [
   "time",
 ] }
 ureq = { version = "2", default-features = false, features = ["tls", "json"] }
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-tar = "0.4"
 base64 = "0.22"
 crossterm = "0.28"
 ratatui = "0.29"
 unicode-width = "0.2"
 
 [dev-dependencies]
-tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
 
 [profile.release]

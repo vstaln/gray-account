@@ -237,8 +237,22 @@ pub fn summary_text(entries: &BTreeMap<String, Entry>, query: &str) -> String {
     out
 }
 
+/// The public catalog index (`plugins.<key>.{version,author,...}`).
+async fn fetch_index() -> anyhow::Result<Value> {
+    let url = crate::account::endpoint("plugins/index.json")?;
+    let resp = crate::account::http_client()?
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("could not reach {url}: {e}"))?;
+    if !resp.status().is_success() {
+        anyhow::bail!("{url} returned {}", resp.status());
+    }
+    Ok(resp.json().await?)
+}
+
 pub async fn summary(query: &str) -> anyhow::Result<String> {
-    let index = crate::publish::fetch_index().await?;
+    let index = fetch_index().await?;
     Ok(summary_text(&parse_index(&index), query))
 }
 
@@ -989,7 +1003,7 @@ mod screen {
         let handle = handle.clone();
         std::thread::spawn(move || {
             let result = handle
-                .block_on(crate::publish::fetch_index())
+                .block_on(super::fetch_index())
                 .map(|index| super::parse_index(&index));
             let _ = tx.send(result);
         });
