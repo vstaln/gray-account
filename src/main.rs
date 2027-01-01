@@ -1,16 +1,15 @@
 //! gray-account CLI entry point.
 //!
-//! `manifest`, `login`, `whoami`, `logout`, `help` and the maker verbs
-//! (`new`, `check`, `build`, `release`, `publish`) run as ordinary shell
+//! `manifest`, `login`, `whoami`, `logout` and `help` run as ordinary shell
 //! commands; no arguments starts the NDJSON sidecar protocol over stdio.
 
 use std::io::IsTerminal;
 
-use gray_account::{Reply, account, cloud, maker, manifest, marketplace, publish};
+use gray_account::{Reply, account, cloud, manifest, marketplace};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-const USAGE: &str = "gray-account — gray.alignment.id account + plugin maker
+const USAGE: &str = "gray-account — your gray.alignment.id account
 
 usage: gray-account <command> [args]
        (the same commands run as `gray account <command>` in the gray CLI)
@@ -21,14 +20,6 @@ commands:
   logout            revoke and forget the stored token
   cloud [connect [code]|status|logout|<message>]
                     your hosted Gray machine on gray.alignment.id
-  new <name> [--dir D] [--description TEXT] [--no-repo]
-                    scaffold ~/grayplugins/gray-<name> and its GitHub repo
-  check             build-free sanity checks: one entry point, manifest handshake
-  build [--remote HOST]
-                    static x86_64 musl release build + reproducible tarball
-  release           tag v<version>, upload the tarball, re-download and verify
-  publish [--remote HOST] [--dir PATH]
-                    release and publish the plugin in --dir (default: cwd)
   manifest          print the plugin manifest (used by gray at install)
   version           print the version
   help              show this text
@@ -83,15 +74,10 @@ async fn main() -> anyhow::Result<()> {
                 run(marketplace::summary(&args.join(" ")).await)
             }
         }
-        Some("new" | "check" | "build" | "release") => {
-            let cwd = std::env::current_dir()?;
-            run(maker::dispatch(&args, &cwd))
+        Some(verb @ ("new" | "check" | "build" | "release" | "publish" | "maker")) => {
+            eprintln!("{}", moved(verb, &args[1..]));
+            std::process::exit(2);
         }
-        Some("maker") => {
-            let cwd = std::env::current_dir()?;
-            run(maker::dispatch(&args[1..], &cwd))
-        }
-        Some("publish") => run(publish::publish_cli(&args[1..]).await),
         Some("-h" | "--help" | "help") => {
             println!("{USAGE}");
             Ok(())
@@ -113,6 +99,20 @@ async fn main() -> anyhow::Result<()> {
         }
         None => sidecar().await,
     }
+}
+
+/// Where a command for building plugins went, with the line to run instead.
+fn moved(verb: &str, rest: &[String]) -> String {
+    let mut command = vec!["gray plugin-dev maker".to_string()];
+    if verb != "maker" {
+        command.push(verb.to_string());
+    }
+    command.extend(rest.iter().cloned());
+    format!(
+        "building and publishing plugins moved to the plugin-dev plugin:\n  \
+         gray plugin install plugin-dev\n  {}",
+        command.join(" ")
+    )
 }
 
 fn run(result: anyhow::Result<String>) -> anyhow::Result<()> {
@@ -177,4 +177,16 @@ async fn sidecar() -> anyhow::Result<()> {
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::moved;
+
+    #[test]
+    fn a_moved_command_names_the_line_to_run_instead() {
+        let rest = ["--dir".to_string(), "/p".to_string()];
+        assert!(moved("publish", &rest).ends_with("gray plugin-dev maker publish --dir /p"));
+        assert!(moved("maker", &["new".to_string()]).ends_with("gray plugin-dev maker new"));
+    }
 }
